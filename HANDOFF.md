@@ -1,13 +1,12 @@
-# Teammate handoff
+# Project handoff
 
-This is a snapshot of the shared bikeshare project, including its current source,
-tests, reports, and workflow configuration. Start with this file, then README.md
-for model setup and CLAUDE.md for the project rules. The saved report and scores
-reflect the runs described in this snapshot.
+This is the current bikeshare project snapshot. README.md explains setup;
+CLAUDE.md contains the methodology rules. Reports and recorded findings are
+included so they can be compared with a local run.
 
-## Run the project
+## Run the pipeline
 
-Use Python 3.12 (the recorded environment used 3.12.1). From this directory:
+Use Python 3.12 (the recorded environment used 3.12.1):
 
 ```sh
 python3.12 -m venv .venv
@@ -17,45 +16,33 @@ make all
 make test
 ```
 
-The raw CSV is included. The data pipeline runs without Ollama; the agent
-workflows need Ollama and Claude Code as described in README.md. A new dependency
-installation has not been verified on the recipient's machine. The optional
-experiment can be reproduced after `make all` with:
+The raw CSV is included, and the data pipeline does not require a model server.
+A fresh dependency installation on the recipient's machine remains unverified.
+The optional transformation runs with `python -m src.train --target-change`
+after `make all`.
+
+## Run the Claude SDK auditor
+
+The pinned Python SDK includes its Claude Code executable. The batch runner
+needs a working model endpoint, but no separate global Claude Code install.
+For the configured local model, start Ollama, run `make model` and
+`make check-model`, then:
 
 ```sh
-python -m src.train --target-change
+python agent/audit.py . --out reports/audit.jsonl
 ```
 
-## Continue the assignment
+The runner uses Claude SDK exclusively. All 30 local tests passed, including
+13 simulated SDK-response and batch-contract cases. The live SDK attempt
+timed out, and localhost:11434 was unreachable from the validation environment.
+See docs/SDK_VALIDATION.md. The saved historical audit findings are not a new
+successful SDK result. docs/AUDIT.md records the teammate review and resolution
+of the historical baseline finding.
 
-- Compare the assignment rubric with REPORT.md and the supporting documents.
-- Run the pipeline and tests locally and record your own observed results.
-- The teammate audit and successful Agent SDK batch run are still incomplete;
-  docs/AUDIT.md describes the attempted run and the separate self-review.
-- To audit another repository after configuring the local model, use absolute
-  paths: `python agent/audit.py /absolute/path/to/other-repo --out /absolute/path/to/audit.jsonl`.
-- Keep AI-use disclosures accurate in REPORT.md and preserve the evidence in
-  docs/SEEDED_FAULTS.md and docs/AUDIT.md when recording additional runs.
+## Continue the work
 
-## Start your own Git history
-
-The archive contains project files without the original Git history, virtual
-environment, model downloads, or local caches. Historical commit references in
-the existing report refer to the source project's history. To create your own
-repository after extracting this archive:
-
-```sh
-git init
-git add .
-git commit -m "Initialize shared bikeshare project"
-```
-
-Create an empty repository on your chosen hosting service, then follow that
-service's instructions to add its remote and push. No hosting account or remote
-repository has been created by this handoff.
-
-## Packaging verification
-
-`make all test` passed on this copy using the source project's existing Python
-environment: 17 tests passed, and reports/metrics.json matched the source file
-exactly. A fresh installation on another machine remains to be checked.
+Compare the current files with the assignment rubric, reproduce the results
+locally, and record additional runs and decisions. REPORT.md contains the
+required task-level attribution. Historical source commit references in the
+report refer to the source project's history; ZIP downloads do not contain
+that Git history. The original project data must remain unchanged.

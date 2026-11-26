@@ -26,3 +26,8 @@ One line per methodological decision: what you chose, why, and what it changed.
 - 2026-11-25 — Repeated each source fault with Claude Code observing the failing output before a one-turn repair; kept direct hook checks separate from unverified automatic Claude delivery.
 - 2026-11-25 — Used an independent Claude Code self-review, saved in reports/audit.jsonl with its provenance. This is a substitute for the uncompleted Agent SDK run, not evidence that the SDK requirement was completed.
 - 2026-11-25 — Corrected the SDK identity tool to read Parquet and require absolute paths; isolated per-repository failures and reported their count so one failed backend cannot silently invalidate a batch.
+- 2026-11-25 — Audited aathijmuthu/bikeshare-open at 0f0f23b using an independent Claude Code reviewer and the five leakage-auditor checks: no material findings. Exact boosting reproduction remains unverified without the teammate's pinned versions.
+- 2026-11-25 — Added a command-line batch backend after the local setup trial with the same report schema, deterministic identity check, bounded concurrency, and explicit failures; retained the original SDK backend as an option.
+- 2026-11-25 — Accepted the live batch finding that the target-change artifact lacked baselines; added both count-scale baselines to that artifact without changing the transformation or model scores. Preserved the original audit finding and documented its resolution.
+
+- 2026-11-25 — Migrated the batch auditor to Claude Agent SDK only; validate both structured and text responses, retain bounded concurrency and timeout errors, and keep historical findings distinct from a new SDK run. Local checks are recorded in docs/SDK_VALIDATION.md.

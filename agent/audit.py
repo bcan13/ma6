@@ -1,19 +1,11 @@
-"""Batch leakage auditor built on the Claude Agent SDK.
+"""Batch methodology audit using the Claude Agent SDK.
 
-Why this exists: the `/leakage-auditor` subagent inside Claude Code is the
-right tool for reviewing *your* diff, once, while you watch. This script is
-the right tool for reviewing *forty* repos, unattended, and getting back a
-row per repo you can put in a dataframe. Same reviewer, different harness.
+    python agent/audit.py . --out reports/audit.jsonl
+    python agent/audit.py . --backend claude --timeout 1800 --out reports/audit.jsonl
 
-    pip install claude-agent-sdk
-    python agent/audit.py ../student-repos/*/ --out audit.jsonl
-
-The SDK drives the same Claude Code binary the tutorial uses, so it reads
-the same endpoint settings: with Ollama running locally and
-.claude/settings.json pointing at it, no API key is needed. The model
-comes from AUDIT_MODEL (default: the local `bikeshare-coder` build).
-To run against a hosted model instead, set ANTHROPIC_BASE_URL /
-ANTHROPIC_AUTH_TOKEN and AUDIT_MODEL in the environment.
+The SDK supplies its Claude Code executable. The project settings configure
+its model endpoint; a separate global CLI installation is not required.
+Exact target identities are checked deterministically on CSV or Parquet.
 """
 from __future__ import annotations
 
@@ -27,6 +19,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from jsonschema import ValidationError, validate
 from claude_agent_sdk import (
     ClaudeAgentOptions,
     ResultMessage,
@@ -53,7 +46,14 @@ async def check_identity(args: dict[str, Any]) -> dict[str, Any]:
     if not table.is_absolute():
         raise ValueError("csv_path must be absolute to identify the audited repository")
     df = pd.read_parquet(table) if table.suffix == ".parquet" else pd.read_csv(table)
-    cols = [c for c in args["candidates"] if c in df.columns and c != args["target"]]
+    if args["target"] not in df.columns:
+        raise ValueError(f"unknown target column: {args['target']}")
+    unknown = set(args["candidates"]) - set(df.columns)
+    if unknown:
+        raise ValueError(f"unknown candidate columns: {sorted(unknown)}")
+    cols = [c for c in dict.fromkeys(args["candidates"]) if c != args["target"]]
+    if not cols:
+        raise ValueError("provide at least one non-target candidate column")
 
     # Least squares with an intercept column, so `cnt = a*x + b` is caught
     # as well as `cnt = casual + registered`. Rows with any NaN are dropped
@@ -146,11 +146,14 @@ REPORT_SCHEMA = {
 }
 
 
-async def audit_repo(repo: Path) -> dict[str, Any]:
+async def audit_repo_claude(repo: Path) -> dict[str, Any]:
+    repo = repo.resolve()
     options = ClaudeAgentOptions(
         system_prompt=SYSTEM,
         cwd=str(repo),
-        mcp_servers={"audit": auditor_tools},
+        mcp_servers={"audit": create_sdk_mcp_server(
+            name="audit", version="1.0.0", tools=[check_identity]
+        )},
         allowed_tools=[
             "Read",
             "Grep",
@@ -158,12 +161,15 @@ async def audit_repo(repo: Path) -> dict[str, Any]:
             "Bash",
             "mcp__audit__check_identity",
         ],
-        # allowed_tools is the boundary. Anything not listed is denied
-        # automatically in a headless run, so the auditor can read and run
-        # but has no Edit or Write to grant.
+        tools=["Read", "Grep", "Glob", "Bash"],
+        disallowed_tools=["Edit", "Write", "NotebookEdit"],
+        setting_sources=["project", "local"],
+        # Expose reading and execution tools; explicitly disable editing.
         permission_mode="default",
         max_turns=40,
-        model=os.environ.get("AUDIT_MODEL", "bikeshare-coder"),
+        # An explicit override wins; otherwise let project/local settings
+        # select the model, including any hosted-model configuration.
+        model=os.environ.get("AUDIT_MODEL"),
         output_format={"type": "json_schema", "schema": REPORT_SCHEMA},
     )
 
@@ -171,30 +177,57 @@ async def audit_repo(repo: Path) -> dict[str, Any]:
     # intermediate TextBlock ("Let me look at config.py first...") and
     # json.loads-ing the lot fails on the first repo that thinks out loud.
     final: ResultMessage | None = None
-    async for message in query(prompt=f"Audit the repo at {repo}.", options=options):
+    prompt = (
+        f"Audit the repo at {repo}. Read CLAUDE.md and "
+        ".claude/agents/leakage-auditor.md if present. Do not edit tracked files. "
+        "Use a temporary copy if regenerating artifacts. Check actual model "
+        "inputs, and do not claim exact reproduction with different dependencies."
+    )
+    async for message in query(prompt=prompt, options=options):
         if isinstance(message, ResultMessage):
             final = message
 
     if final is None or final.is_error:
         return {"repo": repo.name, "error": "run_failed",
                 "raw": (final.result or "")[:500] if final else ""}
-    if final.structured_output is not None:
-        return {"repo": repo.name, **final.structured_output}
     try:
-        # Belt and braces: small open-weight models do not always honour
-        # the schema; fall back to parsing the final text.
-        return {"repo": repo.name, **json.loads((final.result or "").strip())}
-    except json.JSONDecodeError:
-        # Never let one malformed reply kill a 40-repo run.
-        return {"repo": repo.name, "error": "unparseable", "raw": (final.result or "")[:500]}
+        # Validate both SDK-structured output and the text fallback. A parsed
+        # JSON value can still be missing fields or have the wrong types.
+        report = final.structured_output
+        if report is None:
+            report = json.loads((final.result or "").strip())
+        validate(report, REPORT_SCHEMA)
+    except (ValueError, ValidationError) as error:
+        return {"repo": repo.name, "error": "unparseable",
+                "reason": type(error).__name__}
+    return {**report, "repo": repo.name, "auditor": "Claude Agent SDK",
+            "execution": "agent/audit.py --backend claude"}
 
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("repos", nargs="+", type=Path)
+    ap.add_argument("repos", nargs="*", type=Path)
     ap.add_argument("--out", type=Path, default=Path("audit.jsonl"))
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--backend", choices=["claude"], default="claude")
+    ap.add_argument("--timeout", type=float, default=1800)
+    ap.add_argument("--identity-table", type=Path)
+    ap.add_argument("--target", default="cnt")
+    ap.add_argument("--candidates", nargs="+", default=[])
     ns = ap.parse_args()
+    if ns.identity_table is not None:
+        if not ns.candidates:
+            ap.error("--identity-table requires --candidates")
+        reply = await check_identity.handler({
+            "csv_path": str(ns.identity_table.resolve()), "target": ns.target,
+            "candidates": ns.candidates,
+        })
+        print(reply["content"][0]["text"])
+        return
+    if not ns.repos:
+        ap.error("provide at least one repository")
+    if ns.concurrency < 1 or ns.timeout <= 0:
+        ap.error("concurrency and timeout must be positive")
     ns.repos = [repo.resolve() for repo in ns.repos]
 
     sem = asyncio.Semaphore(ns.concurrency)
@@ -202,13 +235,19 @@ async def main() -> None:
     async def bounded(repo: Path) -> dict[str, Any]:
         async with sem:
             try:
-                return await audit_repo(repo)
+                if not repo.is_dir():
+                    return {"repo": repo.name, "error": "repo_not_found"}
+                print(f"Auditing {repo.name} with {ns.backend}...", file=sys.stderr, flush=True)
+                return await asyncio.wait_for(audit_repo_claude(repo), timeout=ns.timeout)
+            except asyncio.TimeoutError:
+                return {"repo": repo.name, "error": "timeout"}
             except Exception as error:
                 # A failed CLI or SDK connection must not lose the batch.
                 return {"repo": repo.name, "error": "run_failed",
                         "reason": type(error).__name__}
 
     results = await asyncio.gather(*(bounded(r) for r in ns.repos))
+    ns.out.parent.mkdir(parents=True, exist_ok=True)
     with ns.out.open("w") as fh:
         for row in results:
             fh.write(json.dumps(row) + "\n")
@@ -216,6 +255,8 @@ async def main() -> None:
     flagged = sum(r.get("leakage") in {"suspected", "confirmed"} for r in results)
     failed = sum("error" in r for r in results)
     print(f"audited {len(results)} repos; {flagged} flagged; {failed} failed -> {ns.out}", file=sys.stderr)
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

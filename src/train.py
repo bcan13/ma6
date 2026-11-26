@@ -109,7 +109,17 @@ def target_change_scores() -> dict:
             "r2": round(float(r2_score(part[TARGET], predicted)), 4),
             "mae": round(float(mean_absolute_error(part[TARGET], predicted)), 1),
         }
-    return {"transformation": "cnt - cnt_lag_1", "hgb_change": results}
+    baselines = {}
+    for name in ("baseline_mean", "baseline_persistence"):
+        baseline = clone(MODELS[name]).fit(train[cols], train[TARGET])
+        baselines[name] = {
+            split: {
+                "r2": round(float(r2_score(part[TARGET], baseline.predict(part[cols]))), 4),
+                "mae": round(float(mean_absolute_error(part[TARGET], baseline.predict(part[cols]))), 1),
+            }
+            for split, part in [("valid", valid), ("test", test)]
+        }
+    return {"transformation": "cnt - cnt_lag_1", **baselines, "hgb_change": results}
 
 
 if __name__ == "__main__":

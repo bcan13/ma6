@@ -17,7 +17,7 @@ The new feature, `cnt_roll_3`, is the average demand over the previous three cal
 
 Run `make all` to reproduce reports/metrics.json. The top-level model entries contain the final results; `before_feature` contains the original feature comparison on the same dates. A clean source checkout reproduced this file exactly using the existing environment. A fresh dependency installation still needs checking. Numerical package versions are pinned in requirements.txt; these runs use Python 3.12.1 and scikit-learn 1.5.0, so the boosting results differ slightly from the lesson's reference scores.
 
-The feature test was committed before implementation and failed because `cnt_roll_3` did not exist. It checks the value on 2012-02-01 against the mean of January 29–31. All 17 tests now pass. The three seeded source faults also produced failing tests and hook exit code 2; the exact changes and output are in docs/SEEDED_FAULTS.md. Each fault was repaired in one Claude Code turn after observing the failure. The hook was invoked directly; automatic delivery inside Claude Code was not observed.
+The feature test was committed before implementation and failed because `cnt_roll_3` did not exist. It checks the value on 2012-02-01 against the mean of January 29–31. The original 17 methodology tests passed in the recorded run; the expanded suite now has 30 passing tests, including SDK-runner checks. The three seeded source faults also produced failing tests and hook exit code 2; the exact changes and output are in docs/SEEDED_FAULTS.md. Each fault was repaired in one Claude Code turn after observing the failure. The hook was invoked directly; automatic delivery inside Claude Code was not observed.
 
 # Headline finding
 
@@ -39,23 +39,23 @@ Persistence is the better choice if average absolute daily error is the deployme
 
 # Attribution
 
-AI tools used: Claude Code (exact underlying model identifier and parameter size unavailable) assisted with the tasks listed below. Local setup checks used qwen3.5:9b via Ollama in Claude Code, first at 64k and then at 96k context. The local model passed its ping-tool check, but the first assignment request timed out.
+Claude Code is the configured agent harness, with Claude Agent SDK used by the batch auditor. The exact underlying model identifier and parameter count for the assisted edits were not recorded. The local setup trial used qwen3.5:9b via Ollama, first at 64k and then at 96k context; its first assignment request timed out. A completed model-backed Claude SDK audit remains unverified.
 
-The independent Claude Code self-review is recorded in reports/audit.jsonl. It found no methodological errors, but substitutes for the requested Agent SDK audit. The SDK run and the teammate audit remain incomplete.
+The historical batch findings in reports/audit.jsonl identified missing baselines in reports/target_change.json. I accepted the finding and updated the transformation experiment to write the mean and persistence baselines on the original count scale alongside hgb_change. The transformed scores are unchanged. The file retains the historical report's schema fields and findings, with optional backend labels removed during the SDK migration; it is not a new SDK result. The teammate review is recorded in docs/AUDIT.md, and the new SDK validation is in docs/SDK_VALIDATION.md.
 
-AI-assisted contributions to the starter repository:
+Files and functions generated or modified with AI assistance:
 
 - `src/features.py`, `tests/test_leakage.py`, and `tests/test_contract.py`: the new feature and verification tests.
 - `src/config.py` and `src/ingest.py`: column classification and raw-data checks.
 - `src/train.py`: before/after scoring and the target-transformation experiment.
-- `agent/audit.py`: Parquet input support, absolute-path validation, and batch failure handling.
+- `agent/audit.py` and `tests/test_audit.py`: Claude SDK integration and its response-validation, timeout, failure-isolation, and concurrency checks; Parquet support and absolute-path validation for the identity tool.
 - Model setup changes in Makefile, model/Modelfile, model/check.sh, README.md, and .claude/settings.json.
 - Workflow and documentation edits: the `seed-fault` skill, CLAUDE.md, decision log, fault records, and this report; commands also produced the saved result files.
 
-Research constraints retained from the assignment:
+Methodological choices recorded in docs/DECISIONS.md:
 
 - Predict `cnt`; exclude the leaking count columns and other forbidden inputs.
 - Split by date into 2011 / H1 2012 / H2 2012.
 - Compare both models with mean and persistence baselines.
 
-These constraints are recorded in the original entries in docs/DECISIONS.md. The feature, retention choice, target transformation, and persistence recommendation were developed with agent assistance and are recorded in its dated entries. The original models, split, baselines, hook, and auditor came from the starter; the auditor changes are listed above.
+The original decision-log entries record these constraints; the dated entries document the feature's availability argument and retention choice, the target transformation, and the persistence recommendation. The original models, split, baselines, hook, and auditor came from the starter; the changes to the auditor are listed above.

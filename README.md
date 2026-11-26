@@ -4,9 +4,9 @@ Reference repository for the DSC 180A methodology lesson on agentic
 programming. Forecasts daily Capital Bikeshare ridership (`cnt`) for
 Washington, DC, 2011-2012, with a leakage trap in the data.
 
-The agent is Claude Code driving an **open-weight model running on your own
-machine** through Ollama. No Anthropic account, subscription, or API key is
-needed. Nothing leaves your laptop.
+The project includes Claude Code workflows and a Python batch auditor.
+The starter's local Claude Code/Ollama setup does not require an Anthropic
+account or API key. Model details and task-level attribution are in REPORT.md.
 
 ## Setup
 
@@ -22,7 +22,7 @@ needed. Nothing leaves your laptop.
     make model          # pulls the base model, builds `bikeshare-coder` with a 96k context
     make check-model    # confirms Claude Code can reach it and that tool calls work
     make all            # data -> features -> train, writes reports/metrics.json
-    make test           # 17 tests
+    make test           # 30 methodology and SDK-runner tests
 
     # 4. Start the agent, from the repo root
     claude
@@ -87,6 +87,33 @@ it is immutable (writes are denied in `.claude/settings.json`).
 See `CLAUDE.md` for the standing rules and `src/config.py` for every constant.
 `.claude/` holds the hook, permissions, reviewer subagent and `new-feature`
 skill the lesson builds in Steps 7-8. `model/` holds the Modelfile and the
-readiness check. `agent/audit.py` is the Agent SDK batch auditor from Part 4;
-it uses the same local endpoint (`AUDIT_MODEL` overrides the model). Record
+readiness check. `agent/audit.py` is the Claude Agent SDK batch auditor from Part 4;
+it uses the audited repo's endpoint settings (`AUDIT_MODEL` overrides the model). Record
 methodological decisions in `docs/DECISIONS.md`.
+
+## Claude Agent SDK batch audit
+
+Install the pinned Python dependencies first. The SDK includes a bundled Claude
+Code executable, so the batch runner does not require a separate global Claude
+Code installation. It still needs a working model endpoint. This repo configures
+Ollama at `http://localhost:11434` with the `bikeshare-coder` model.
+
+After starting Ollama, run `make model` and `make check-model`, then:
+
+    python agent/audit.py . --out reports/audit.jsonl
+
+`--backend claude` is optional because Claude is the only backend. The runner
+validates both structured SDK responses and the JSON-text fallback, limits
+concurrency (default 4), and enforces a per-repository timeout (default 1,800
+seconds). Failed repositories produce error rows and a nonzero exit status;
+other repositories still receive their own result. Run from the activated
+virtual environment so the reviewer can run the pinned project dependencies.
+
+The migration passed the local contract tests; a successful model-backed SDK
+audit has not yet been verified. See `docs/SDK_VALIDATION.md` for the actual
+checks and the local endpoint failure. The saved audit findings predate this
+migration and must not be presented as a successful SDK rerun.
+
+The deterministic identity checker runs without a model server:
+
+    python agent/audit.py --identity-table data/raw/bike_daily.csv --target cnt --candidates casual registered

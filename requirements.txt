@@ -11,3 +11,6 @@ joblib==1.4.2
 threadpoolctl==3.5.0
 # Part 4 only
 claude-agent-sdk==0.2.172
+
+# Structured audit-report validation (also required by the Agent SDK).
+jsonschema==4.23.0
