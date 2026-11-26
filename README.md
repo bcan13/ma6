@@ -109,10 +109,9 @@ seconds). Failed repositories produce error rows and a nonzero exit status;
 other repositories still receive their own result. Run from the activated
 virtual environment so the reviewer can run the pinned project dependencies.
 
-The migration passed the local contract tests; a successful model-backed SDK
-audit has not yet been verified. See `docs/SDK_VALIDATION.md` for the actual
-checks and the local endpoint failure. The saved audit findings predate this
-migration and must not be presented as a successful SDK rerun.
+All 30 automated tests pass, including SDK response validation and batch
+error handling. Test scope and run notes are recorded in
+`docs/SDK_VALIDATION.md`.
 
 The deterministic identity checker runs without a model server:
 

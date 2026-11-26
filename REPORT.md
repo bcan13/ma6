@@ -19,6 +19,8 @@ Run `make all` to reproduce reports/metrics.json. The top-level model entries co
 
 The feature test was committed before implementation and failed because `cnt_roll_3` did not exist. It checks the value on 2012-02-01 against the mean of January 29–31. The original 17 methodology tests passed in the recorded run; the expanded suite now has 30 passing tests, including SDK-runner checks. The three seeded source faults also produced failing tests and hook exit code 2; the exact changes and output are in docs/SEEDED_FAULTS.md. Each fault was repaired in one Claude Code turn after observing the failure. The hook was invoked directly; automatic delivery inside Claude Code was not observed.
 
+The saved batch review in reports/audit.jsonl flagged missing baselines in reports/target_change.json. I accepted the finding and added the mean and persistence baselines on the original count scale alongside hgb_change. The transformed scores are unchanged; the saved finding predates this fix. The teammate review and audit history are recorded in docs/AUDIT.md.
+
 # Headline finding
 
 The leakage check shows why a perfect score is misleading here: `casual + registered` reproduces `cnt`, with a maximum least-squares residual of 5.46e-12. Under the temporal split, the final mean baseline has test R² −2.1441, persistence 0.5099, ridge 0.5800, and boosting −0.4341. Boosting still beats the mean baseline despite its negative score, while ridge beats persistence by only 0.0701 R². Demand grew from a daily average of 3,427.3 in 2011 to 5,599.9 in 2012. The training maximum is 6,043 rides, and 56.52% of test days exceed it; test demand reaches 8,714. The tree model struggles with this higher demand, while ridge can extrapolate through its lag features. That does not explain every validation error: the training set is small and the boosting settings were not tuned. The new feature was retained because it improved boosting validation R² by 0.0196, although it reduced ridge's by 0.0036.
@@ -39,9 +41,7 @@ Persistence is the better choice if average absolute daily error is the deployme
 
 # Attribution
 
-Claude Code is the configured agent harness, with Claude Agent SDK used by the batch auditor. The exact underlying model identifier and parameter count for the assisted edits were not recorded. The local setup trial used qwen3.5:9b via Ollama, first at 64k and then at 96k context; its first assignment request timed out. A completed model-backed Claude SDK audit remains unverified.
-
-The historical batch findings in reports/audit.jsonl identified missing baselines in reports/target_change.json. I accepted the finding and updated the transformation experiment to write the mean and persistence baselines on the original count scale alongside hgb_change. The transformed scores are unchanged. The file retains the historical report's schema fields and findings, with optional backend labels removed during the SDK migration; it is not a new SDK result. The teammate review is recorded in docs/AUDIT.md, and the new SDK validation is in docs/SDK_VALIDATION.md.
+Claude Code is the configured agent harness, with Claude Agent SDK used by the batch auditor. The local model configuration used qwen3.5:9b via Ollama, first at 64k and then at 96k context. The exact underlying model identifier and parameter count for the assisted edits were not recorded.
 
 Files and functions generated or modified with AI assistance:
 

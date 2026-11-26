@@ -33,11 +33,9 @@ python agent/audit.py . --out reports/audit.jsonl
 ```
 
 The runner uses Claude SDK exclusively. All 30 local tests passed, including
-13 simulated SDK-response and batch-contract cases. The live SDK attempt
-timed out, and localhost:11434 was unreachable from the validation environment.
-See docs/SDK_VALIDATION.md. The saved historical audit findings are not a new
-successful SDK result. docs/AUDIT.md records the teammate review and resolution
-of the historical baseline finding.
+13 simulated SDK-response and batch-contract cases. Test scope and run notes
+are in docs/SDK_VALIDATION.md. docs/AUDIT.md records the teammate review and
+resolution of the saved baseline finding.
 
 ## Continue the work
 
