@@ -1,0 +1,13 @@
+# Pinned so `make all` reproduces reports/metrics.json to the printed digit.
+# HistGradientBoostingRegressor in particular changes results across
+# scikit-learn releases; an unpinned install will drift the hgb row.
+numpy==1.26.4
+pandas==2.2.2
+pyarrow==22.0.0
+scikit-learn==1.5.0
+pytest==9.1.1
+scipy==1.14.0
+joblib==1.4.2
+threadpoolctl==3.5.0
+# Part 4 only
+claude-agent-sdk==0.2.172

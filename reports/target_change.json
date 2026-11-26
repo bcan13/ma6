@@ -1,0 +1,13 @@
+{
+  "transformation": "cnt - cnt_lag_1",
+  "hgb_change": {
+    "valid": {
+      "r2": 0.6254,
+      "mae": 795.3
+    },
+    "test": {
+      "r2": 0.5714,
+      "mae": 876.0
+    }
+  }
+}
